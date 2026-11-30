@@ -434,12 +434,12 @@ body{background:#f5f8fb;color:#17324d}
 <?php echo hms_csrf_field(); ?>
 <input type="hidden" name="action" value="take_queue">
 <div class="row g-3">
-<div class="col-md-4"><label class="form-label">No. RM *</label><input name="medical_record_no" class="form-control" value="<?php echo hms_e($_GET['mrn'] ?? ''); ?>" required></div>
+<div class="col-md-4"><label class="form-label">No. RM *</label><input name="medical_record_no" class="form-control" value="<?php echo hms_e($_GET['mrn'] ?? ($registered['mrn'] ?? '')); ?>" required></div>
 <div class="col-md-4"><label class="form-label">Nomor HP *</label><input name="phone" class="form-control" value="<?php echo hms_e($_GET['phone'] ?? ($registered['phone'] ?? '')); ?>" required></div>
 <div class="col-md-3"><label class="form-label">Tanggal Kunjungan *</label><input type="date" name="service_date" id="publicServiceDate" class="form-control" min="<?php echo date('Y-m-d'); ?>" value="<?php echo date('Y-m-d'); ?>" required></div><div class="col-md-4"><label class="form-label">Cara Pendaftaran *</label><select name="queue_mode" id="publicQueueMode" class="form-select"><option value="SCHEDULE">Pilih jadwal dokter</option><option value="DIRECT">Datang langsung tanpa jadwal</option></select></div>
 <div class="col-md-4" id="directPoliWrap" hidden><label class="form-label">Poli *</label><select name="direct_poli_id" id="directPoli" class="form-select"><option value="">Pilih poli</option><?php foreach($publicPolies as $po){ ?><option value="<?php echo (int)$po['id']; ?>"><?php echo hms_e($po['poli_name']); ?></option><?php } ?></select></div>
 <div class="col-md-4" id="directDoctorWrap" hidden><label class="form-label">Dokter *</label><select name="direct_doctor_id" id="directDoctor" class="form-select"><option value="">Pilih dokter</option><?php foreach($publicDoctors as $doc){ ?><option value="<?php echo (int)$doc['id']; ?>"><?php echo hms_e($doc['doctorName'].' - '.$doc['specilization']); ?></option><?php } ?></select></div>
-<div class="col-md-5" id="scheduleWrap"><label class="form-label">Poli / Dokter / Jadwal *</label><select name="schedule_id" id="publicSchedule" class="form-select" required><option value="">Pilih jadwal dokter</option><?php foreach($publicSchedules as $sc){ ?><option value="<?php echo (int)$sc['id']; ?>" data-day="<?php echo (int)$sc['day_of_week']; ?>" data-date="<?php echo hms_e($sc['available_date']??''); ?>"><?php echo hms_e($sc['poli_name'] . ' — ' . $sc['doctorName'] . ' (' . substr($sc['start_time'],0,5) . '-' . substr($sc['end_time'],0,5) . ') | Kuota ' . $sc['quota']); ?></option><?php } ?></select><div class="form-text">Jadwal ditampilkan dari master jadwal dokter yang aktif.</div></div>
+<div class="col-md-3" id="schedulePoliWrap"><label class="form-label">Poli *</label><select id="schedulePoli" class="form-select"><option value="">Pilih poli</option><?php $uniquePoliNames=[]; foreach($publicSchedules as $sc){ $pname=trim((string)$sc['poli_name']); $key=strtolower(preg_replace('/\\s+/',' ',trim($pname))); if($pname!=='' && !isset($uniquePoliNames[$key])){ $uniquePoliNames[$key]=$pname; } } foreach($uniquePoliNames as $key=>$pname){ ?><option value="<?php echo hms_e($key); ?>"><?php echo hms_e($pname); ?></option><?php } ?></select></div><div class="col-md-3" id="scheduleDoctorWrap"><label class="form-label">Dokter *</label><select id="scheduleDoctor" class="form-select" disabled><option value="">Pilih dokter</option></select></div><div class="col-md-4" id="scheduleWrap"><label class="form-label">Jadwal *</label><select name="schedule_id" id="publicSchedule" class="form-select" required disabled><option value="">Pilih jadwal</option><?php foreach($publicSchedules as $sc){ $pid=(string)($sc['poli_id']??''); $pname=trim((string)$sc['poli_name']); $pkey=$pid!=='' && $pid!=='0' ? $pid : 'NAME:'.strtolower(preg_replace('/\\s+/',' ',trim($pname))); ?><option value="<?php echo (int)$sc['id']; ?>" data-poli-id="<?php echo hms_e(strtolower(preg_replace('/\\s+/',' ',trim($pname)))); ?>" data-poli-name="<?php echo hms_e($pname); ?>" data-raw-poli-id="<?php echo hms_e($pid); ?>" data-doctor="<?php echo (int)$sc['doctor_id']; ?>" data-doctor-name="<?php echo hms_e($sc['doctorName']); ?>" data-day="<?php echo (int)$sc['day_of_week']; ?>" data-date="<?php echo hms_e($sc['available_date']??''); ?>" data-slot="<?php echo hms_e(substr($sc['start_time'],0,5).'-'.substr($sc['end_time'],0,5).' | Kuota '.$sc['quota']); ?>"><?php echo hms_e($sc['poli_name'] . ' — ' . $sc['doctorName'] . ' (' . substr($sc['start_time'],0,5) . '-' . substr($sc['end_time'],0,5) . ') | Kuota ' . $sc['quota']); ?></option><?php } ?></select><div class="form-text">Pilih poli, kemudian dokter, lalu jadwal yang tersedia.</div></div>
 <div class="col-12"><button class="btn btn-success btn-lg"><i class="bi bi-ticket-perforated me-1"></i>Ambil Nomor Antrean</button></div>
 </div>
 </form>
@@ -475,49 +475,62 @@ body{background:#f5f8fb;color:#17324d}
 (function(){
  const date=document.getElementById('publicServiceDate'), select=document.getElementById('publicSchedule');
  const mode=document.getElementById('publicQueueMode'), scheduleWrap=document.getElementById('scheduleWrap');
+ const poliSelect=document.getElementById('schedulePoli'), doctorSelect=document.getElementById('scheduleDoctor');
+ const schedulePoliWrap=document.getElementById('schedulePoliWrap'), scheduleDoctorWrap=document.getElementById('scheduleDoctorWrap');
  const directPoliWrap=document.getElementById('directPoliWrap'), directDoctorWrap=document.getElementById('directDoctorWrap');
  const directPoli=document.getElementById('directPoli'), directDoctor=document.getElementById('directDoctor');
  if(!date||!select||!mode)return;
- const options=Array.from(select.options).slice(1);
- const placeholder=select.options[0];
- function filter(){
-   const value=(date.value||'').slice(0,10);
-   const d=value ? new Date(value+'T00:00:00').getDay() : -1;
-   let visible=0;
-   const seenLabels=new Set();
+ const options=Array.from(select.options).slice(1), placeholder=select.options[0];
+ const normalize=v=>String(v||'').trim().toLowerCase().replace(/\\s+/g,' ');
+ function dayFor(value){return value?new Date(value+'T00:00:00').getDay(): -1;}
+ function scheduleDateMatch(o,value,d){
+   const specific=String(o.dataset.date||'').trim().slice(0,10);
+   return Boolean(value)&&(specific!==''?specific===value:Number(o.dataset.day)===d);
+ }
+ function rebuildDoctors(){
+   const poliKey=normalize(poliSelect.value), value=(date.value||'').slice(0,10), d=dayFor(value);
+   const seen=new Set(); doctorSelect.innerHTML='<option value="">Pilih dokter</option>';
+   options.forEach(o=>{if(normalize(o.dataset.poliId)===poliKey && scheduleDateMatch(o,value,d)){
+     const id=String(o.dataset.doctor||'').trim(); if(id && !seen.has(id)){seen.add(id);doctorSelect.add(new Option(o.dataset.doctorName,id));}
+   }});
+   doctorSelect.disabled=!poliKey||seen.size===0; doctorSelect.value='';
+   filterSchedules();
+ }
+ function filterSchedules(){
+   const value=(date.value||'').slice(0,10), d=dayFor(value), poliKey=normalize(poliSelect.value), doctor=String(doctorSelect.value||'');
+   let count=0;
    options.forEach(o=>{
-     // MySQL DATE/DATETIME may arrive as YYYY-MM-DD or YYYY-MM-DD 00:00:00.
-     // Normalize before comparing so date-specific slots are not hidden accidentally.
-     const specific=String(o.dataset.date||'').trim().slice(0,10);
-     const dayMatch=Number(o.dataset.day)===d;
-     const dateMatch=Boolean(value) && (specific!=='' ? specific===value : dayMatch);
-     // Hide identical displayed choices for the selected service date. This
-     // catches legacy duplicates even when their poli_id is NULL vs populated.
-     const label=String(o.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
-     const duplicate=dateMatch && seenLabels.has(label);
-     const match=dateMatch && !duplicate;
-     if(dateMatch && !duplicate) seenLabels.add(label);
-     o.hidden=!match;
-     o.disabled=!match;
-     if(match) visible++;
+     const match=normalize(o.dataset.poliId)===poliKey && String(o.dataset.doctor||'')===doctor && scheduleDateMatch(o,value,d);
+     o.hidden=!match;o.disabled=!match;if(match)count++;
    });
-   if(select.selectedOptions.length && select.selectedOptions[0] && select.selectedOptions[0].hidden)select.value='';
-   if(placeholder){
-     placeholder.textContent=visible ? 'Pilih jadwal dokter' : 'Tidak ada jadwal aktif pada tanggal ini';
-   }
-   select.disabled=(visible===0);
+   select.value='';select.disabled=count===0;
+   placeholder.textContent=count?'Pilih jadwal':'Tidak ada jadwal untuk dokter/poli pada tanggal ini';
+ }
+ function directCascade(){
+   const selectedPoli=String(directPoli.value||''), seen=new Set();
+   directDoctor.innerHTML='<option value="">Pilih dokter</option>';
+   options.forEach(o=>{
+     const poliId=String(o.dataset.rawPoliId||'');
+     if(poliId===selectedPoli){const id=String(o.dataset.doctor||''); if(id&&!seen.has(id)){seen.add(id);directDoctor.add(new Option(o.dataset.doctorName,id));}}
+   });
+   directDoctor.disabled=!selectedPoli||seen.size===0;
  }
  function toggleMode(){
    const direct=mode.value==='DIRECT';
-   scheduleWrap.hidden=direct; directPoliWrap.hidden=!direct; directDoctorWrap.hidden=!direct;
+   schedulePoliWrap.hidden=direct; scheduleDoctorWrap.hidden=direct; scheduleWrap.hidden=direct;
+   directPoliWrap.hidden=!direct; directDoctorWrap.hidden=!direct;
    select.required=!direct; select.disabled=direct;
+   poliSelect.required=!direct; doctorSelect.required=!direct;
    directPoli.required=direct; directDoctor.required=direct;
-   if(direct){select.value='';}
-   filter();
+   if(direct){select.value='';directCascade();} else rebuildDoctors();
  }
- mode.addEventListener('change',toggleMode);
- date.addEventListener('change',filter);filter();toggleMode();
-})();
+ mode.addEventListener('change',toggleMode);date.addEventListener('change',rebuildDoctors);
+ poliSelect.addEventListener('change',rebuildDoctors);doctorSelect.addEventListener('change',filterSchedules);
+ directPoli.addEventListener('change',directCascade);
+ filterDateInitial();
+ function filterDateInitial(){rebuildDoctors();}
+ toggleMode();
+})();;
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
