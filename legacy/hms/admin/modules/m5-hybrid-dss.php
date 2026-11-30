@@ -10,7 +10,7 @@ require_once __DIR__ . '/hybrid_dss_engine.php';
 hms_module_require_roles(array('admin'));
 if (!function_exists('m5_e')) { function m5_e($v){ return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); } }
 $projectRoot = dirname(__DIR__, 2);
-$selectedDate = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/',$_GET['date']) ? $_GET['date'] : date('Y-m-d',strtotime('+1 day'));
+$selectedDate = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/',$_GET['date']) ? $_GET['date'] : date('Y-m-d');
 $selectedPoli = isset($_GET['poli_id']) ? (int)$_GET['poli_id'] : 0;
 $selectedDoctor = isset($_GET['doctor_id']) ? (int)$_GET['doctor_id'] : 0;
 $polis = hms_fetch_all($con,"SELECT id,poli_name FROM hms_master_poli WHERE is_active=1 ORDER BY poli_name");
@@ -34,9 +34,20 @@ if($selectedPoli>0){$sql.=' AND ds.poli_id=?';$types.='i';$params[]=$selectedPol
 if($selectedDoctor>0){$sql.=' AND ds.doctor_id=?';$types.='i';$params[]=$selectedDoctor;}
 $sql.=' ORDER BY mp.poli_name,d.doctorName,ds.start_time,ds.id';
 $scheduleRows=hms_fetch_all($con,$sql,$types,$params);
+// If no dated schedule exists, fallback to active weekly rows by day_of_week.
+// This is a read-only compatibility fallback; it does not create schedule records.
+$scheduleFallback=false;
+if(!$scheduleRows){
+ $sqlWeekly="SELECT ds.id AS schedule_id,ds.poli_id,mp.poli_name,ds.doctor_id,d.doctorName,DATE(ds.available_date) AS schedule_date,ds.start_time,ds.end_time,ds.quota,ds.slot_duration_minutes FROM hms_doctor_schedules ds LEFT JOIN hms_master_poli mp ON mp.id=ds.poli_id LEFT JOIN doctors d ON d.id=ds.doctor_id WHERE ds.is_active=1 AND ds.day_of_week=?";
+ $types='i';$params=array((int)date('w',strtotime($selectedDate)));
+ if($selectedPoli>0){$sqlWeekly.=' AND ds.poli_id=?';$types.='i';$params[]=$selectedPoli;}
+ if($selectedDoctor>0){$sqlWeekly.=' AND ds.doctor_id=?';$types.='i';$params[]=$selectedDoctor;}
+ $sqlWeekly.=' ORDER BY mp.poli_name,d.doctorName,ds.start_time,ds.id';
+ $scheduleRows=hms_fetch_all($con,$sqlWeekly,$types,$params);$scheduleFallback=!!$scheduleRows;
+}
 // Collapse duplicate schedule windows to avoid double-counting quota/candidate slots.
 $unique=array(); foreach($scheduleRows as $s){$k=(int)$s['doctor_id'].'|'.(int)$s['poli_id'].'|'.$s['start_time'].'|'.$s['end_time']; if(!isset($unique[$k])||(int)$s['quota']>(int)$unique[$k]['quota'])$unique[$k]=$s;}
-$recommendations=array();$warnings=array();$totalCandidates=0;
+$recommendations=array();$warnings=array();$totalCandidates=0;if($scheduleFallback)$warnings[]="Jadwal tanggal spesifik tidak tersedia; memakai fallback jadwal mingguan (day_of_week). Verifikasi jadwal sebelum keputusan.";
 $weekday=(int)date('w',strtotime($selectedDate));$month=(int)date('n',strtotime($selectedDate));
 foreach($unique as $s){
  $durationSlot=max(5,(int)$s['slot_duration_minutes']);$quota=max(0,(int)$s['quota']);

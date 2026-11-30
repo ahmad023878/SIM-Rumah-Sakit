@@ -11,31 +11,17 @@ hms_module_require_roles(array('admin'));
 if (!function_exists('m6_e')) { function m6_e($v){ return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); } }
 if (!function_exists('m6_minutes')) { function m6_minutes($v){ return $v===null?'—':number_format((float)$v,1,',','.').' menit'; } }
 $projectRoot=dirname(__DIR__,2);
-$selectedDate=isset($_GET['date'])&&preg_match('/^\d{4}-\d{2}-\d{2}$/',$_GET['date'])?$_GET['date']:date('Y-m-d',strtotime('+1 day'));
+$selectedDate=isset($_GET['date'])&&preg_match('/^\d{4}-\d{2}-\d{2}$/',$_GET['date'])?$_GET['date']:date('Y-m-d');
 $selectedPoli=isset($_GET['poli_id'])?(int)$_GET['poli_id']:0;
 $selectedDoctor=isset($_GET['doctor_id'])?(int)$_GET['doctor_id']:0;
 $refreshSeconds=30;
 $polis=hms_fetch_all($con,"SELECT id,poli_name FROM hms_master_poli WHERE is_active=1 ORDER BY poli_name");
 $doctors=hms_fetch_all($con,"SELECT id,doctorName FROM doctors ORDER BY doctorName");
 
-// Explicit database-access diagnostic: M6 MUST read appointment, but MUST NOT write it.
-$appointmentTableExists=function_exists('hms_table_exists') ? hms_table_exists($con,'appointment') : false;
-$appointmentReadOk=false;
-$appointmentRowCount=null;
-$appointmentColumns=array('id','status','appointmentDate','appointmentTime','status_updated_at','reschedule_reason','cancel_reason');
-$appointmentColumnStatus=array();
-if($appointmentTableExists){
-    try {
-        $appointmentRowCount=(int)hms_scalar($con,'SELECT COUNT(*) FROM appointment');
-        $appointmentReadOk=true;
-    } catch (Throwable $e) {
-        $appointmentReadOk=false;
-    }
-    foreach($appointmentColumns as $columnName){
-        $appointmentColumnStatus[$columnName]=function_exists('hms_column_exists') ? hms_column_exists($con,'appointment',$columnName) : false;
-    }
-}
-$appointmentColumnsReady=$appointmentTableExists && !in_array(false,$appointmentColumnStatus,true);
+// M6 intentionally uses only hms_patient_visits and hms_doctor_schedules.
+// Appointment-table dependency is disabled to match the actual HMS schema and study scope.
+$appointmentTableExists=false; $appointmentReadOk=false; $appointmentRowCount=null;
+$appointmentColumns=array(); $appointmentColumnStatus=array(); $appointmentColumnsReady=false;
 $metricsPath=$projectRoot.'/tools/ml/output/m3_model_metrics.json';
 $artifactPath=$projectRoot.'/tools/ml/output/m3_model_artifact.json';
 $metrics=is_file($metricsPath)?json_decode(file_get_contents($metricsPath),true):null;
@@ -44,15 +30,11 @@ $modelReady=is_array($metrics)&&($metrics['status']??'')==='trained'&&is_array($
 $python=null;
 if(function_exists('exec')){foreach(array('python','python3') as $candidate){$v=array();$rc=1;@exec(escapeshellarg($candidate).' --version 2>&1',$v,$rc);if($rc===0){$python=$candidate;break;}}}
 
-// Pull only live operational state. No writes are performed by this module.
-// Optional appointment columns are schema-checked so older installations can still open M6.
-$apptSelect=array();
-foreach(array('status'=>'appointment_status','appointmentTime'=>'appointmentTime','appointmentDate'=>'appointmentDate','status_updated_at'=>'status_updated_at','reschedule_reason'=>'reschedule_reason','cancel_reason'=>'cancel_reason') as $sourceColumn=>$alias){
-    $apptSelect[] = ($appointmentTableExists && !empty($appointmentColumnStatus[$sourceColumn])) ? 'a.`'.$sourceColumn.'` AS `'.$alias.'`' : 'NULL AS `'.$alias.'`';
-}
-$appointmentJoin=$appointmentTableExists ? ' LEFT JOIN appointment a ON a.id=v.appointment_id ' : ' ';
-$visitSql="SELECT v.id,v.appointment_id,v.patient_id,v.poli,v.doctor_id,v.status,v.source,v.created_at,v.arrived_at,v.called_at,v.served_at,v.completed_at,v.queue_no, ".implode(',', $apptSelect)."
- FROM hms_patient_visits v ".$appointmentJoin."
+// Pull live visit operational state without joining the appointment table.
+$apptSelect="NULL AS appointment_status,NULL AS appointmentTime,NULL AS appointmentDate,NULL AS status_updated_at,NULL AS reschedule_reason,NULL AS cancel_reason";
+$appointmentJoin='';
+$visitSql="SELECT v.id,NULL AS appointment_id,v.patient_id,v.poli,v.doctor_id,v.status,v.source,v.created_at,v.arrived_at,v.called_at,v.served_at,v.completed_at,v.queue_no, {$apptSelect}
+ FROM hms_patient_visits v
  WHERE v.visit_date=? AND v.visit_type='RAWAT_JALAN'";
 $visitTypes='s';$visitParams=array($selectedDate);
 if($selectedPoli>0){$visitSql.=' AND EXISTS(SELECT 1 FROM hms_master_poli mp WHERE mp.id=? AND (v.poli=mp.poli_name OR v.poli LIKE CONCAT("%",mp.poli_name,"%")))';$visitTypes.='i';$visitParams[]=$selectedPoli;}
@@ -61,11 +43,11 @@ $visitSql.=' ORDER BY v.created_at';
 $visits=hms_fetch_all($con,$visitSql,$visitTypes,$visitParams);
 
 // Operational change counters are derived from current source records/events.
-$events=array('appointment_baru'=>0,'cancellation'=>0,'reschedule'=>0,'checkin'=>0,'late_arrival'=>0,'service_delay'=>0,'service_completion'=>0);
+$events=array('kunjungan_baru'=>0,'cancellation'=>0,'reschedule'=>0,'checkin'=>0,'late_arrival'=>0,'service_delay'=>0,'service_completion'=>0);
 $now=time();$visitState=array();
 foreach($visits as $v){
  $apptStatus=(string)($v['appointment_status']??'');$status=(string)$v['status'];
- if(!empty($v['appointment_id']) && strtotime((string)$v['created_at'])!==false && date('Y-m-d',strtotime($v['created_at']))===$selectedDate)$events['appointment_baru']++;
+ if(!empty($v['appointment_id']) && strtotime((string)$v['created_at'])!==false && date('Y-m-d',strtotime($v['created_at']))===$selectedDate)$events['kunjungan_baru']++;
  if($status==='BATAL'||$apptStatus==='Cancelled'){$events['cancellation']++;}
  if(!empty($v['arrived_at'])){$events['checkin']++;}
  // Late arrival: check-in >10 minutes after booked time, when appointment time is parseable.
@@ -92,10 +74,20 @@ $scheduleSql="SELECT ds.id AS schedule_id,ds.poli_id,mp.poli_name,ds.doctor_id,d
 $st='s';$sp=array($selectedDate);if($selectedPoli>0){$scheduleSql.=' AND ds.poli_id=?';$st.='i';$sp[]=$selectedPoli;}if($selectedDoctor>0){$scheduleSql.=' AND ds.doctor_id=?';$st.='i';$sp[]=$selectedDoctor;}
 $scheduleSql.=' ORDER BY mp.poli_name,d.doctorName,ds.start_time,ds.id';
 $scheduleRows=hms_fetch_all($con,$scheduleSql,$st,$sp);
+// Fallback to weekly schedule rows only when the selected date has no dated rows.
+$scheduleFallback=false;
+if(!$scheduleRows){
+ $scheduleWeekly="SELECT ds.id AS schedule_id,ds.poli_id,mp.poli_name,ds.doctor_id,d.doctorName,DATE(ds.available_date) schedule_date,ds.start_time,ds.end_time,ds.quota,ds.slot_duration_minutes FROM hms_doctor_schedules ds LEFT JOIN hms_master_poli mp ON mp.id=ds.poli_id LEFT JOIN doctors d ON d.id=ds.doctor_id WHERE ds.is_active=1 AND ds.day_of_week=?";
+ $st='i';$sp=array((int)date('w',strtotime($selectedDate)));
+ if($selectedPoli>0){$scheduleWeekly.=' AND ds.poli_id=?';$st.='i';$sp[]=$selectedPoli;}
+ if($selectedDoctor>0){$scheduleWeekly.=' AND ds.doctor_id=?';$st.='i';$sp[]=$selectedDoctor;}
+ $scheduleWeekly.=' ORDER BY mp.poli_name,d.doctorName,ds.start_time,ds.id';
+ $scheduleRows=hms_fetch_all($con,$scheduleWeekly,$st,$sp);$scheduleFallback=!!$scheduleRows;
+}
 // Deduplicate repeated schedule windows (same doctor/poli/time).
 $unique=array();foreach($scheduleRows as $s){$key=(int)$s['doctor_id'].'|'.(int)$s['poli_id'].'|'.$s['start_time'].'|'.$s['end_time'];if(!isset($unique[$key])||(int)$s['quota']>(int)$unique[$key]['quota'])$unique[$key]=$s;}
 
-$recommendations=array();$warnings=array();$candidateCount=0;$modelCalls=0;
+$recommendations=array();$warnings=array();$candidateCount=0;$modelCalls=0;if($scheduleFallback)$warnings[]="Jadwal tanggal spesifik tidak tersedia; memakai fallback jadwal mingguan (day_of_week). Verifikasi jadwal sebelum keputusan.";
 $weekday=(int)date('w',strtotime($selectedDate));$month=(int)date('n',strtotime($selectedDate));
 foreach($unique as $s){
  $slotMinutes=max(5,(int)$s['slot_duration_minutes']);$quota=max(0,(int)$s['quota']);
@@ -141,7 +133,7 @@ $eventTotal=array_sum($events);$recomputedAt=date('d-m-Y H:i:s');
 header('Refresh: '.$refreshSeconds.'; url='.basename(__FILE__).'?'.http_build_query(array('date'=>$selectedDate,'poli_id'=>$selectedPoli,'doctor_id'=>$selectedDoctor)));
 hms_layout_header('M6 Adaptive Scheduling','admin','operations');
 ?>
-<div class="hms-page-title"><div><h1>M6 — Adaptive Scheduling</h1><div class="text-muted">Rekomendasi slot dihitung ulang dari kondisi appointment, check-in, antrean, keterlambatan, dan penyelesaian pelayanan terkini.</div></div><a class="btn btn-outline-secondary" href="operations_dashboard.php"><i class="bi bi-arrow-left me-1"></i>Kembali ke Modul Pelayanan</a></div>
+<div class="hms-page-title"><div><h1>M6 — Adaptive Scheduling</h1><div class="text-muted">Rekomendasi slot dihitung ulang dari kunjungan aktual, check-in, antrean, kapasitas jadwal, dan penyelesaian pelayanan terkini.</div></div><a class="btn btn-outline-secondary" href="operations_dashboard.php"><i class="bi bi-arrow-left me-1"></i>Kembali ke Modul Pelayanan</a></div>
 <!--<div class="alert alert-info"><strong>Prinsip keselamatan:</strong> Adaptive Scheduling hanya memperbarui peringkat rekomendasi. Appointment yang sudah dikonfirmasi tidak dipindahkan, dibatalkan, atau diubah otomatis. Perubahan jadwal tetap melalui proses reschedule resmi dengan persetujuan.</div>
 -->
 <form class="hms-card p-3 mb-3" method="get"><div class="row g-3 align-items-end"><div class="col-md-3"><label class="form-label">Tanggal layanan</label><input class="form-control" type="date" name="date" value="<?php echo m6_e($selectedDate);?>"></div><div class="col-md-3"><label class="form-label">Poli</label><select class="form-select" name="poli_id"><option value="0">Semua poli</option><?php foreach($polis as $p){?><option value="<?php echo (int)$p['id'];?>" <?php echo $selectedPoli===(int)$p['id']?'selected':'';?>><?php echo m6_e($p['poli_name']);?></option><?php }?></select></div><div class="col-md-3"><label class="form-label">Dokter</label><select class="form-select" name="doctor_id"><option value="0">Semua dokter</option><?php foreach($doctors as $d){?><option value="<?php echo (int)$d['id'];?>" <?php echo $selectedDoctor===(int)$d['id']?'selected':'';?>><?php echo m6_e($d['doctorName']);?></option><?php }?></select></div><div class="col-md-3"><button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Hitung ulang sekarang</button> <a class="btn btn-outline-secondary" href="m6-adaptive-scheduling.php">Reset</a></div></div></form>
@@ -149,28 +141,27 @@ hms_layout_header('M6 Adaptive Scheduling','admin','operations');
   <span><i class="bi bi-arrow-repeat me-1"></i>Pembaruan otomatis setiap <?php echo $refreshSeconds;?> 
   detik dan saat tombol hitung ulang ditekan.</span><span class="text-muted">Perhitungan halaman: <?php echo m6_e($recomputedAt);?></span></div>
 -->
-  <!--<div class="hms-card p-3 mb-3">
-  <h2 class="h5 mb-3">Pemeriksaan akses database — appointment</h2>
+  <div class="hms-card p-3 mb-3">
+  <h2 class="h5 mb-3">Pemeriksaan akses database — kunjungan dan jadwal dokter</h2>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-2"><tbody>
-<tr><th style="width:48%">Keberadaan tabel appointment</th><td><?php echo $appointmentTableExists?'<span class="badge text-bg-success">Ditemukan</span>':'<span class="badge text-bg-danger">Tidak ditemukan</span>';?></td></tr>
-<tr><th>Akses baca (SELECT COUNT dan LEFT JOIN)</th><td><?php echo $appointmentReadOk?'<span class="badge text-bg-success">Berhasil</span>':'<span class="badge text-bg-danger">Gagal / tabel tidak tersedia</span>';?></td></tr>
+<tr><th style="width:48%">Ketergantungan tabel appointment</th><td><?php echo $appointmentTableExists?'<span class="badge text-bg-success">Ditemukan</span>':'<span class="badge text-bg-danger">Tidak ditemukan</span>';?></td></tr>
+<tr><th>Akses tabel appointment</th><td><?php echo $appointmentReadOk?'<span class="badge text-bg-success">Berhasil</span>':'<span class="badge text-bg-danger">Gagal / tabel tidak tersedia</span>';?></td></tr>
 
-<tr><th>Jumlah record appointment</th><td><?php echo $appointmentReadOk?number_format((int)$appointmentRowCount,0,',','.'): 'Tidak dapat dibaca';?></td></tr>
+<tr><th>Jumlah record appointment (tidak digunakan)</th><td><?php echo $appointmentReadOk?number_format((int)$appointmentRowCount,0,',','.'): 'Tidak dapat dibaca';?></td></tr>
 <tr><th>Kelengkapan kolom yang digunakan M6</th><td><?php echo $appointmentColumnsReady?'<span class="badge text-bg-success">Lengkap</span>':($appointmentTableExists?'<span class="badge text-bg-warning">Sebagian kolom tidak tersedia</span>':'<span class="badge text-bg-secondary">Belum diperiksa</span>');?></td></tr>
 <tr><th>Akses tulis otomatis M6</th><td><span class="badge text-bg-success">Tidak digunakan — read-only</span></td></tr>
-</tbody></table><p class="small text-muted mb-0">M6 membaca status dan waktu appointment untuk menghitung ulang rekomendasi. Modul tidak menjalankan INSERT, UPDATE, DELETE, atau REPLACE terhadap tabel appointment.</p></div></div>
+</tbody></table><p class="small text-muted mb-0">M6 menggunakan hms_patient_visits dan hms_doctor_schedules. Tabel appointment tidak menjadi sumber data modul ini.</p></div></div>
 
 <?php if(!$modelReady){?><div class="alert alert-warning"><strong>Model M3 belum siap.</strong> Status: <?php echo m6_e($metrics['status']??'belum ada hasil'); ?>. M6 tetap membaca perubahan operasional, tetapi rekomendasi berbasis prediksi belum ditampilkan sampai model M3 valid tersedia.</div><?php }elseif(!$python){?><div class="alert alert-warning">Python tidak terdeteksi pada proses PHP. Pastikan Python tersedia di PATH web server.</div><?php }?>
 <?php if($warnings){?><div class="alert alert-warning"><?php echo m6_e(implode(' | ',array_unique($warnings)));?></div><?php }?>
 <div class="row g-3 mb-3">
-<?php $tiles=array(array('appointment_baru','Appointment baru','bi-calendar-plus'),array('cancellation','Cancellation','bi-calendar-x'),array('reschedule','Reschedule (24 jam)','bi-calendar2-week'),array('checkin','Patient check-in','bi-person-check'),array('late_arrival','Late arrival >10 menit','bi-clock-history'),array('service_delay','Pelayanan aktif >30 menit','bi-hourglass-split'),array('service_completion','Service completion','bi-check-circle'));foreach($tiles as $tile){?><div class="col-6 col-md-3 col-xl"><div class="hms-card hms-stat"><span class="icon"><i class="bi <?php echo m6_e($tile[2]);?>"></i></span><div class="value"><?php echo (int)$events[$tile[0]];?></div><div class="label"><?php echo m6_e($tile[1]);?></div></div></div><?php }?>
+<?php $tiles=array(array('kunjungan_baru','Kunjungan baru','bi-calendar-plus'),array('cancellation','Cancellation','bi-calendar-x'),array('reschedule','Reschedule (24 jam)','bi-calendar2-week'),array('checkin','Patient check-in','bi-person-check'),array('late_arrival','Late arrival >10 menit','bi-clock-history'),array('service_delay','Pelayanan aktif >30 menit','bi-hourglass-split'),array('service_completion','Service completion','bi-check-circle'));foreach($tiles as $tile){?><div class="col-6 col-md-3 col-xl"><div class="hms-card hms-stat"><span class="icon"><i class="bi <?php echo m6_e($tile[2]);?>"></i></span><div class="value"><?php echo (int)$events[$tile[0]];?></div><div class="label"><?php echo m6_e($tile[1]);?></div></div></div><?php }?>
 </div>
 <div class="row g-3 mb-3"><div class="col-md-3"><div class="hms-card hms-stat"><div class="value"><?php echo count($unique);?></div><div class="label">Jadwal dokter aktif</div></div></div><div class="col-md-3"><div class="hms-card hms-stat"><div class="value"><?php echo $candidateCount;?></div><div class="label">Slot kandidat diperiksa</div></div></div><div class="col-md-3"><div class="hms-card hms-stat"><div class="value"><?php echo count($recommendations);?></div><div class="label">Slot berhasil dinilai</div></div></div><div class="col-md-3"><div class="hms-card hms-stat"><div class="value fs-5"><?php echo $modelReady?m6_e($artifact['model_name']??'Model M3 aktif'):'Belum tersedia';?></div><div class="label">Model prediksi</div></div></div></div>
 <div class="hms-card p-3 mb-3"><h2 class="h5">Rekomendasi adaptif — <?php echo m6_e(date('d-m-Y',strtotime($selectedDate)));?></h2><p class="small text-muted">Peringkat dihitung dari prediksi durasi M3 dan indeks tekanan M4. Kondisi antrean, check-in terlambat, pelayanan aktif, penyelesaian, serta kuota dibaca ulang pada setiap siklus pembaruan.</p>
 <?php if(!$recommendations){?><div class="alert alert-secondary mb-0"><?php echo $modelReady?'Belum ada slot yang memenuhi syarat untuk direkomendasikan. Periksa jadwal aktif, kuota, model M3, dan ketersediaan slot.':'Rekomendasi menunggu model M3 siap dan data operasional valid.';?></div><?php }else{?><div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Rank</th><th>Waktu</th><th>Poli / Dokter</th><th>Prediksi durasi</th><th>Antrean + terlambat</th><th>Check-in</th><th>Kuota tersedia</th><th>Tekanan</th><th>Slot suitability</th><th>Status rekomendasi</th></tr></thead><tbody><?php foreach($top as $i=>$r){$decision=$r['suitability']>=65?'Direkomendasikan':($r['suitability']>=40?'Alternatif':'Kurang sesuai');?><tr><td><?php echo $i+1;?></td><td><strong><?php echo m6_e($r['time']);?></strong></td><td><?php echo m6_e($r['poli']);?><div class="small text-muted"><?php echo m6_e($r['doctor']);?></div></td><td><?php echo m6_minutes($r['predicted']);?><div class="small text-muted"><?php echo m6_e($r['model']);?></div></td><td><?php echo (int)$r['queue'];?> <span class="small text-muted">(late <?php echo (int)$r['late'];?>)</span></td><td><?php echo (int)$r['checked_in'];?></td><td><?php echo (int)$r['free'];?> / <?php echo (int)$r['quota'];?></td><td><?php echo m6_e($r['pressure']);?></td><td><strong><?php echo number_format($r['suitability'],1,',','.');?> / 100</strong></td><td><span class="badge text-bg-<?php echo $r['suitability']>=65?'success':($r['suitability']>=40?'warning':'secondary');?>"><?php echo $decision;?></span></td></tr><?php }?></tbody></table></div><?php }?></div>
 <div class="hms-card p-3"><h2 class="h5">Mekanisme adaptasi dan batasan sistem</h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Perubahan kondisi</th><th>Respons M6 pada perhitungan berikutnya</th></tr></thead><tbody>
-<tr><td>Appointment baru</td><td>Memperbarui jumlah booking, okupansi, kuota tersisa, dan peringkat slot.</td></tr><tr><td>Cancellation</td><td>Appointment/kunjungan berstatus batal tidak dihitung sebagai kapasitas terpakai.</td></tr><tr><td>Reschedule</td><td>Jadwal kunjungan terbaru dibaca dari data sumber; histori reschedule dibaca dari event/audit yang tersedia.</td></tr><tr><td>Patient check-in</td><td>Memperbarui jumlah pasien hadir dan status antrean.</td></tr><tr><td>Late arrival</td><td>Check-in lebih dari 10 menit setelah waktu appointment menambah tekanan antrean.</td></tr><tr><td>Keterlambatan pelayanan</td><td>Pelayanan yang masih aktif melewati estimasi durasi menambah estimasi delay.</td></tr><tr><td>Service completion</td><td>Durasi pelayanan aktual dan utilisasi dokter diperbarui dari served_at/completed_at.</td></tr>
-</tbody></table></div><div class="alert alert-warning mb-0"><strong>Perlindungan appointment:</strong> halaman M6 hanya menjalankan query baca dan perhitungan rekomendasi. Akses baca (SELECT) ke tabel appointment digunakan untuk mendeteksi status dan perubahan jadwal. Tidak ada perintah INSERT/UPDATE/DELETE/REPLACE terhadap tabel appointment, hms_patient_visits, atau hms_doctor_schedules. Petugas tetap memproses perubahan melalui alur resmi.</div></div>
--->
+<tr><td>Kunjungan baru</td><td>Memperbarui jumlah booking, okupansi, kuota tersisa, dan peringkat slot.</td></tr><tr><td>Cancellation</td><td>Appointment/kunjungan berstatus batal tidak dihitung sebagai kapasitas terpakai.</td></tr><tr><td>Reschedule</td><td>Jadwal kunjungan terbaru dibaca dari data sumber; histori reschedule dibaca dari event/audit yang tersedia.</td></tr><tr><td>Patient check-in</td><td>Memperbarui jumlah pasien hadir dan status antrean.</td></tr><tr><td>Late arrival</td><td>Check-in lebih dari 10 menit setelah waktu appointment menambah tekanan antrean.</td></tr><tr><td>Keterlambatan pelayanan</td><td>Pelayanan yang masih aktif melewati estimasi durasi menambah estimasi delay.</td></tr><tr><td>Service completion</td><td>Durasi pelayanan aktual dan utilisasi dokter diperbarui dari served_at/completed_at.</td></tr>
+</tbody></table></div><div class="alert alert-warning mb-0"><strong>Perlindungan data:</strong> halaman M6 bersifat read-only dan tidak mengubah, menghapus, atau memindahkan kunjungan maupun jadwal dokter.</div></div>
 <?php hms_layout_footer(); ?>

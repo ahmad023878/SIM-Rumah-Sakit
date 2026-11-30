@@ -83,8 +83,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    if(!hms_workflow_has_soap($con,(int)$e['visit_id'])) throw new RuntimeException('SOAP/RME belum diisi. Simpan catatan pemeriksaan sebelum menyelesaikan pelayanan.');
    $role=hms_module_current_role();
    if($role==='doctor' && (int)$e['doctor_id']>0 && (int)$e['doctor_id']!==(int)($_SESSION['id']??0)) throw new RuntimeException('Hanya dokter penanggung jawab yang dapat menyelesaikan pemeriksaan.');
-   hms_execute($con,"UPDATE hms_outpatient_encounters SET status='SELESAI',completed_at=COALESCE(completed_at,NOW()),updated_at=NOW() WHERE id=?",'i',array($id));
-   hms_execute($con,"UPDATE hms_patient_visits SET status='SELESAI',completed_at=COALESCE(completed_at,NOW()),updated_at=NOW() WHERE id=? AND status='DILAYANI'",'i',array((int)$e['visit_id']));
+   hms_workflow_complete_visit($con,(int)$e['visit_id'],$id);
    if(!empty($e['appointment_id']) && function_exists('hms_set_appointment_status')){
      hms_set_appointment_status($con,(int)$e['appointment_id'],'Completed',$role==='doctor'?'doctor':'admin',(int)($_SESSION['id']??0));
    }

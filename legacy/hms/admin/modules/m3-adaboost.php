@@ -28,12 +28,19 @@ $quality = hms_fetch_one($con,
   SUM(v.served_at IS NOT NULL AND v.completed_at IS NOT NULL AND v.completed_at>v.served_at
       AND TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)>86400) AS over_24h,
   SUM(v.served_at IS NOT NULL AND v.completed_at IS NOT NULL AND v.completed_at>v.served_at
+      AND TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)>=60
       AND TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)<=86400) AS valid_duration
   FROM hms_patient_visits v WHERE $baseWhere", $types, $params);
 
+// Target extraction: prefer valid visit timestamps, then linked completed encounter timestamps,
+// then audited ANTRIAN transition timestamps (DILAYANI -> SELESAI) from workflow history.
+// All candidates are actual logged timestamps; no synthetic or cross-source timestamp mixing.
 $validRows = hms_fetch_all($con,
  "SELECT v.id AS visit_id,v.visit_date,v.poli,v.doctor_id,v.source,v.queue_no,v.created_at,
-         v.served_at,v.completed_at,
+         CASE WHEN vv.visit_pair_valid=1 THEN v.served_at
+              WHEN o.id IS NOT NULL THEN o.started_at ELSE w.started_at END AS served_at,
+         CASE WHEN vv.visit_pair_valid=1 THEN v.completed_at
+              WHEN o.id IS NOT NULL THEN o.completed_at ELSE w.completed_at END AS completed_at,
          HOUR(v.created_at) AS registration_hour,
          WEEKDAY(v.visit_date)+1 AS weekday,
          MONTH(v.visit_date) AS month,
@@ -46,12 +53,56 @@ $validRows = hms_fetch_all($con,
             WHERE ds.doctor_id=v.doctor_id AND ds.is_active=1
               AND DATE(ds.available_date)=v.visit_date
             ORDER BY ds.available_date DESC,ds.id DESC LIMIT 1) AS slot_duration_minutes,
-         TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)/60 AS service_duration_minutes
+         TIMESTAMPDIFF(SECOND,
+           CASE WHEN vv.visit_pair_valid=1 THEN v.served_at
+                WHEN o.id IS NOT NULL THEN o.started_at ELSE w.started_at END,
+           CASE WHEN vv.visit_pair_valid=1 THEN v.completed_at
+                WHEN o.id IS NOT NULL THEN o.completed_at ELSE w.completed_at END)/60 AS service_duration_minutes,
+         CASE WHEN vv.visit_pair_valid=1 THEN 'VISIT_TIMESTAMP'
+              WHEN o.id IS NOT NULL THEN 'ENCOUNTER_TIMESTAMP'
+              ELSE 'WORKFLOW_EVENT_TIMESTAMP' END AS timestamp_source
   FROM hms_patient_visits v
-  WHERE $baseWhere AND v.served_at IS NOT NULL AND v.completed_at IS NOT NULL
-    AND v.completed_at>v.served_at
-    AND TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)<=86400
-  ORDER BY v.visit_date ASC,v.served_at ASC,v.id ASC",
+  LEFT JOIN (SELECT id,visit_id,started_at,completed_at FROM hms_outpatient_encounters
+             WHERE status='SELESAI' AND started_at IS NOT NULL AND completed_at IS NOT NULL
+               AND completed_at>started_at
+               AND TIMESTAMPDIFF(SECOND,started_at,completed_at) BETWEEN 60 AND 86400) o
+    ON o.visit_id=v.id AND o.id=(SELECT MAX(e2.id) FROM hms_outpatient_encounters e2
+       WHERE e2.visit_id=v.id AND e2.status='SELESAI'
+         AND e2.started_at IS NOT NULL AND e2.completed_at IS NOT NULL
+         AND e2.completed_at>e2.started_at
+         AND TIMESTAMPDIFF(SECOND,e2.started_at,e2.completed_at) BETWEEN 60 AND 86400)
+  LEFT JOIN (SELECT visit_id,
+      MAX(CASE WHEN event_type='ANTRIAN' AND event_status='DILAYANI' THEN created_at END) AS started_at,
+      MAX(CASE WHEN event_type='ANTRIAN' AND event_status='SELESAI' THEN created_at END) AS completed_at
+      FROM hms_workflow_events WHERE visit_id IS NOT NULL GROUP BY visit_id) w ON w.visit_id=v.id
+  LEFT JOIN (SELECT id,
+      CASE WHEN served_at IS NOT NULL AND completed_at IS NOT NULL AND completed_at>served_at
+        AND TIMESTAMPDIFF(SECOND,served_at,completed_at) BETWEEN 60 AND 86400 THEN 1 ELSE 0 END AS visit_pair_valid
+    FROM hms_patient_visits) vv ON vv.id=v.id
+  WHERE $baseWhere AND v.status='SELESAI' AND
+    ((vv.visit_pair_valid=1) OR
+     (vv.visit_pair_valid=0 AND o.id IS NOT NULL) OR
+     (vv.visit_pair_valid=0 AND o.id IS NULL AND w.started_at IS NOT NULL AND w.completed_at IS NOT NULL
+       AND w.completed_at>w.started_at AND TIMESTAMPDIFF(SECOND,w.started_at,w.completed_at) BETWEEN 60 AND 86400))
+  ORDER BY v.visit_date ASC,
+    CASE WHEN vv.visit_pair_valid=1 THEN v.served_at
+         WHEN o.id IS NOT NULL THEN o.started_at ELSE w.started_at END ASC,v.id ASC",
+ $types, $params);
+$completedAudit = hms_fetch_one($con,
+ "SELECT COUNT(*) AS completed_status_count,
+   SUM(v.served_at IS NULL OR v.completed_at IS NULL) AS missing_pair,
+   SUM(v.served_at IS NOT NULL AND v.completed_at IS NOT NULL AND v.completed_at<=v.served_at) AS nonpositive_pair,
+   SUM(v.served_at IS NOT NULL AND v.completed_at IS NOT NULL AND v.completed_at>v.served_at
+       AND TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)<60) AS under_minimum,
+   SUM(v.served_at IS NOT NULL AND v.completed_at IS NOT NULL AND v.completed_at>v.served_at
+       AND TIMESTAMPDIFF(SECOND,v.served_at,v.completed_at)>86400) AS over_limit
+   FROM hms_patient_visits v WHERE $baseWhere AND v.status='SELESAI'", $types, $params);
+
+$encounterQuality = hms_fetch_one($con,
+ "SELECT COUNT(DISTINCT e.visit_id) AS valid_encounter_visits
+  FROM hms_outpatient_encounters e JOIN hms_patient_visits v ON v.id=e.visit_id
+  WHERE $baseWhere AND v.status='SELESAI' AND e.status='SELESAI' AND e.started_at IS NOT NULL AND e.completed_at IS NOT NULL
+    AND e.completed_at>e.started_at AND TIMESTAMPDIFF(SECOND,e.started_at,e.completed_at) BETWEEN 60 AND 86400",
  $types, $params);
 
 $issues = hms_fetch_all($con,
@@ -89,12 +140,53 @@ $profile = array(
  'min_minutes'=>$n ? min($durations) : null, 'max_minutes'=>$n ? max($durations) : null
 );
 
+// Separate historical waiting-time target from the live service-duration target.
+// Historical staging contains anonymized rows only and is imported once via SQL file.
+$waitingTableReady = false;
+$waitingRows = array();
+$waitingCount = 0;
+if (isset($con) && $con instanceof mysqli) {
+    $check = $con->query("SHOW TABLES LIKE 'm3_historical_waiting_dataset'");
+    $waitingTableReady = ($check && $check->num_rows > 0);
+    if ($check) $check->free();
+}
+if ($waitingTableReady) {
+    $waitingRows = hms_fetch_all($con,
+      "SELECT row_no,visit_date,poli,doctor_schedule_code,booking_channel,registration_hour,weekday,month,queue_position,wait_minutes,arrival_time,start_time
+       FROM m3_historical_waiting_dataset WHERE visit_date BETWEEN ? AND ? AND wait_minutes >= 0 AND wait_minutes <= 1440
+       ORDER BY visit_date,row_no", 'ss', array($from,$to));
+    $waitingCount = count($waitingRows);
+}
+if ($action === 'waiting_csv') {
+    if (!$waitingTableReady) { http_response_code(409); die('Tabel staging historis belum tersedia. Import tools/ml/M3_HISTORICAL_WAITING_IMPORT.sql terlebih dahulu.'); }
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="m3_historical_waiting_dataset.csv"');
+    $out=fopen('php://output','w'); fprintf($out,chr(0xEF).chr(0xBB).chr(0xBF));
+    fputcsv($out,array('row_no','visit_date','poli','doctor_schedule_code','booking_channel','registration_hour','weekday','month','queue_position','wait_minutes'));
+    foreach($waitingRows as $r) fputcsv($out,array((int)$r['row_no'],$r['visit_date'],$r['poli'],$r['doctor_schedule_code'],$r['booking_channel'],$r['registration_hour'],$r['weekday'],$r['month'],$r['queue_position'],$r['wait_minutes']));
+    fclose($out); exit;
+}
+if ($action === 'waiting_run') {
+    if (!$waitingTableReady) { $_SESSION['m3_waiting_run_message']='Tabel staging historis belum tersedia. Import SQL staging terlebih dahulu.'; header('Location: m3-adaboost.php?from='.rawurlencode($from).'&to='.rawurlencode($to)); exit; }
+    $dataDir=$projectRoot.'/tools/ml/data'; if(!is_dir($dataDir)) @mkdir($dataDir,0775,true);
+    $datasetPath=$dataDir.'/m3_historical_waiting_dataset.csv'; $fp=@fopen($datasetPath,'w');
+    if(!$fp){ $_SESSION['m3_waiting_run_message']='CSV tidak dapat ditulis. Periksa permission folder tools/ml/data.'; header('Location: m3-adaboost.php?from='.rawurlencode($from).'&to='.rawurlencode($to)); exit; }
+    fprintf($fp,chr(0xEF).chr(0xBB).chr(0xBF));
+    fputcsv($fp,array('row_no','visit_date','poli','doctor_schedule_code','booking_channel','registration_hour','weekday','month','queue_position','wait_minutes'));
+    foreach($waitingRows as $r) fputcsv($fp,array((int)$r['row_no'],$r['visit_date'],$r['poli'],$r['doctor_schedule_code'],$r['booking_channel'],$r['registration_hour'],$r['weekday'],$r['month'],$r['queue_position'],$r['wait_minutes']));
+    fclose($fp);
+    $cmd='python '.escapeshellarg($projectRoot.'/tools/ml/train_m3_waiting.py'); $stdout=array(); $rc=1;
+    if(function_exists('exec')) @exec($cmd.' 2>&1',$stdout,$rc);
+    $_SESSION['m3_waiting_run_message']=($rc===0?'Dataset historis waktu tunggu berhasil diekstrak dan profiling/training dijalankan. ':'Script training waktu tunggu gagal (exit '.$rc.'). ').implode(' ',$stdout);
+    header('Location: m3-adaboost.php?from='.rawurlencode($from).'&to='.rawurlencode($to)); exit;
+}
+
 if ($action === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="m3_service_duration_actual.csv"');
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF).chr(0xBB).chr(0xBF));
-    fputcsv($out, array('visit_id','visit_date','poli','doctor_id','source','registration_hour','weekday','month','queue_ahead_count','slot_duration_minutes','service_duration_minutes'));
+    fputcsv($out, array('visit_id','visit_date','poli','doctor_id','source','registration_hour','weekday','month','queue_ahead_count','slot_duration_minutes','service_duration_minutes','timestamp_source'));
     foreach ($validRows as $r) {
         $created = !empty($r['created_at']) ? strtotime($r['created_at']) : false;
         $dateTs = strtotime($r['visit_date']);
@@ -107,7 +199,8 @@ if ($action === 'csv') {
             $dateTs ? (int)date('n', $dateTs) : '',
             (int)($r['queue_ahead_count'] ?? 0),
             $r['slot_duration_minutes'] === null ? '' : (int)$r['slot_duration_minutes'],
-            round((float)$r['service_duration_minutes'], 4)
+            round((float)$r['service_duration_minutes'], 4),
+            $r['timestamp_source']
         );
         // Prevent spreadsheet formula injection in text cells.
         foreach ($row as $k=>$v) if (is_string($v) && preg_match('/^[=+\-@]/', $v)) $row[$k] = "'".$v;
@@ -117,6 +210,54 @@ if ($action === 'csv') {
     exit;
 }
 
+// Integrated M3 action: export the live SQL result to the local dataset and invoke Python.
+// No schema or clinical source rows are changed. Training artifacts are written under tools/ml/output.
+if ($action === 'run') {
+    $dataDir = $projectRoot . '/tools/ml/data';
+    if (!is_dir($dataDir)) { @mkdir($dataDir, 0775, true); }
+    $datasetPath = $dataDir . '/m3_service_duration_dataset.csv';
+    $fp = @fopen($datasetPath, 'w');
+    if (!$fp) { die('Tidak dapat menulis dataset M3. Periksa permission tools/ml/data.'); }
+    fprintf($fp, chr(0xEF).chr(0xBB).chr(0xBF));
+    fputcsv($fp, array('visit_id','visit_date','poli','doctor_id','source','registration_hour','weekday','month','queue_ahead_count','slot_duration_minutes','service_duration_minutes','timestamp_source'));
+    foreach ($validRows as $r) {
+        $created = !empty($r['created_at']) ? strtotime($r['created_at']) : false;
+        $dateTs = strtotime($r['visit_date']);
+        fputcsv($fp, array((int)$r['visit_id'],$r['visit_date'],$r['poli'],$r['doctor_id']===null?'':(int)$r['doctor_id'],$r['source'],$created?(int)date('G',$created):'',$dateTs?(int)date('N',$dateTs):'',$dateTs?(int)date('n',$dateTs):'',(int)($r['queue_ahead_count']??0),$r['slot_duration_minutes']===null?'':(int)$r['slot_duration_minutes'],round((float)$r['service_duration_minutes'],4),$r['timestamp_source']));
+    }
+    fclose($fp);
+    $pyCandidates = array('python','python3','py -3');
+    $pythonCmd = null;
+    foreach ($pyCandidates as $candidate) {
+        if (!function_exists('exec')) break;
+        $testCmd = ($candidate==='py -3' ? 'py -3' : escapeshellarg($candidate)) . ' --version 2>&1';
+        @exec($testCmd, $testOut, $testRc);
+        if (isset($testRc) && $testRc===0) { $pythonCmd=$candidate; break; }
+    }
+    $runMessage = 'Dataset aktual berhasil dibuat (' . count($validRows) . ' baris). ';
+    if (!$pythonCmd || !function_exists('proc_open')) {
+        $runMessage .= 'Python tidak dapat dijalankan oleh PHP web-server. Dataset tersimpan; konfigurasi PATH/permission Python diperlukan.';
+    } else {
+        $script = $projectRoot . '/tools/ml/train_m3_adaboost.py';
+        $cmd = ($pythonCmd==='py -3' ? 'py -3' : escapeshellarg($pythonCmd)) . ' ' . escapeshellarg($script);
+        $spec = array(0=>array('pipe','r'),1=>array('pipe','w'),2=>array('pipe','w'));
+        $proc = @proc_open($cmd,$spec,$pipes,$projectRoot);
+        if (is_resource($proc)) {
+            fclose($pipes[0]); $stdout=stream_get_contents($pipes[1]); fclose($pipes[1]);
+            $stderr=stream_get_contents($pipes[2]); fclose($pipes[2]); $rc=proc_close($proc);
+            $runMessage .= ($rc===0 ? 'Training/profiling selesai. ' : 'Script Python gagal (exit '.$rc.'). ');
+            if ($stdout) $runMessage .= trim($stdout) . ' ';
+            if ($stderr) $runMessage .= trim($stderr);
+        } else { $runMessage .= 'PHP tidak berhasil memulai proses Python; dataset tetap tersimpan.'; }
+    }
+    $_SESSION['m3_integrated_run_message'] = $runMessage;
+    header('Location: m3-adaboost.php?from=' . rawurlencode($from) . '&to=' . rawurlencode($to)); exit;
+}
+
+$waitingMetricsFile = $projectRoot . '/tools/ml/output/m3_waiting_metrics.json';
+$waitingProfileFile = $projectRoot . '/tools/ml/output/m3_waiting_profile.json';
+$waitingMetrics = is_file($waitingMetricsFile) ? json_decode(file_get_contents($waitingMetricsFile), true) : null;
+$waitingProfile = is_file($waitingProfileFile) ? json_decode(file_get_contents($waitingProfileFile), true) : null;
 $metricsFile = $projectRoot . '/tools/ml/output/m3_model_metrics.json';
 $profileFile = $projectRoot . '/tools/ml/output/m3_data_profile.json';
 $metrics = is_file($metricsFile) ? json_decode(file_get_contents($metricsFile), true) : null;
@@ -130,7 +271,7 @@ hms_layout_header('M3 AdaBoost Regression','admin','operations');
 </div>
 
 <!-- <div class="alert alert-info">
- <strong>Target penelitian:</strong> service duration = <code>completed_at − served_at</code>, dalam menit.
+ <strong>Target penelitian:</strong> service duration = <code>completed_at − served_at</code>, dalam menit. Timestamp dapat bersumber dari visit atau encounter SELESAI yang terkait langsung, tanpa mengubah data sumber.
  Audit bersifat baca-saja. Data sumber SIMRS tidak diubah atau dihapus.
 </div>-->
 
@@ -139,16 +280,42 @@ hms_layout_header('M3 AdaBoost Regression','admin','operations');
   <div class="col-md-3"><label class="form-label">Tanggal awal</label><input class="form-control" type="date" name="from" value="<?php echo m3_e($from); ?>"></div>
   <div class="col-md-3"><label class="form-label">Tanggal akhir</label><input class="form-control" type="date" name="to" value="<?php echo m3_e($to); ?>"></div>
   <div class="col-md-3"><button class="btn btn-primary">Terapkan filter</button> <a class="btn btn-outline-secondary" href="m3-adaboost.php">Reset</a></div>
-  <div class="col-md-3"><a class="btn btn-success" href="m3-adaboost.php?action=csv&amp;from=<?php echo m3_e($from); ?>&amp;to=<?php echo m3_e($to); ?>"><i class="bi bi-download me-1"></i>Unduh dataset aktual</a></div>
+  <div class="col-md-3"><a class="btn btn-success" href="m3-adaboost.php?action=csv&amp;from=<?php echo m3_e($from); ?>&amp;to=<?php echo m3_e($to); ?>"><i class="bi bi-download me-1"></i>Unduh dataset</a> <a class="btn btn-primary" href="m3-adaboost.php?action=run&amp;from=<?php echo m3_e($from); ?>&amp;to=<?php echo m3_e($to); ?>" onclick="return confirm('Ekspor dataset aktual dan jalankan profiling/training Python sekarang?')"><i class="bi bi-cpu me-1"></i>Jalankan M3</a></div>
  </form>
+</div>
+<?php if(!empty($_SESSION['m3_integrated_run_message'])){ ?><div class="alert alert-info mt-3"><?php echo m3_e($_SESSION['m3_integrated_run_message']); unset($_SESSION['m3_integrated_run_message']); ?></div><?php } ?>
+<div class="hms-card p-3 mb-3 border-info">
+ <h2 class="h5">M3 — Target 2: Waktu tunggu historis (Excel rumah sakit)</h2>
+ <p class="small text-muted mb-2">Dataset staging terpisah. Target adalah waktu tunggu yang tersedia dan diverifikasi pada workbook (kedatangan → mulai pemeriksaan); bukan durasi pelayanan. Identitas pasien tidak disimpan di staging.</p>
+ <?php if(!empty($_SESSION['m3_waiting_run_message'])){ ?><div class="alert alert-info"><?php echo m3_e($_SESSION['m3_waiting_run_message']); unset($_SESSION['m3_waiting_run_message']); ?></div><?php } ?>
+ <?php if(!$waitingTableReady){ ?><div class="alert alert-warning">Tabel staging belum diimpor. Import sekali file <code>tools/ml/M3_HISTORICAL_WAITING_IMPORT.sql</code> ke database <code>hms</code>. Tidak mengubah tabel operasional.</div><?php } else { ?>
+ <div class="row g-2 align-items-center"><div class="col-md-4"><div class="hms-stat p-2"><div class="value"><?php echo (int)$waitingCount; ?></div><div class="label">Baris historis pada rentang tanggal</div></div></div><div class="col-md-8"><a class="btn btn-outline-success" href="m3-adaboost.php?action=waiting_csv&amp;from=<?php echo m3_e($from); ?>&amp;to=<?php echo m3_e($to); ?>">Unduh dataset waktu tunggu</a> <a class="btn btn-primary" href="m3-adaboost.php?action=waiting_run&amp;from=<?php echo m3_e($from); ?>&amp;to=<?php echo m3_e($to); ?>" onclick="return confirm('Ekstrak dan jalankan eksperimen target waktu tunggu historis?')">Jalankan profiling/training waktu tunggu</a></div></div>
+ <?php if(is_array($waitingMetrics) && ($waitingMetrics['status']??'')==='trained'){ ?><div class="alert alert-success mt-3">Eksperimen historis selesai: <?php echo (int)$waitingMetrics['sample_count']; ?> baris; model terbaik menurut holdout MAE: <?php echo m3_e($waitingMetrics['best_model_by_holdout_MAE']); ?>.</div><div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr><th>Model</th><th>MAE (menit)</th><th>RMSE</th><th>R²</th></tr></thead><tbody><?php foreach($waitingMetrics['models'] as $name=>$m){ ?><tr><td><?php echo m3_e($name); ?></td><td><?php echo number_format((float)$m['MAE'],3); ?></td><td><?php echo number_format((float)$m['RMSE'],3); ?></td><td><?php echo $m['R2']===null?'N/A':number_format((float)$m['R2'],3); ?></td></tr><?php } ?></tbody></table></div><?php } elseif(is_array($waitingMetrics) && !empty($waitingMetrics['message'])){ ?><div class="alert alert-warning mt-3"><?php echo m3_e($waitingMetrics['message']); ?></div><?php } ?>
+ <?php } ?>
+</div>
+
+<div class="hms-card p-3 mb-3 border-warning">
+ <h2 class="h5">Rekonsiliasi status SELESAI dengan kelayakan dataset M3</h2>
+ <p class="small text-muted mb-3">Status SELESAI saja tidak otomatis menjadi target regresi. M3 hanya memasukkan satu pasangan waktu pelayanan yang utuh, berurutan, minimal 60 detik dan maksimal 24 jam. Pasangan timestamp yang sama/terbalik atau tidak lengkap tidak dipakai; data sumber tidak diperbaiki otomatis.</p>
+ <div class="row g-2">
+  <div class="col-6 col-md-3"><div class="hms-stat p-2"><div class="value"><?php echo (int)($completedAudit['completed_status_count']??0); ?></div><div class="label">Status kunjungan SELESAI</div></div></div>
+  <div class="col-6 col-md-3"><div class="hms-stat p-2"><div class="value"><?php echo (int)count($validRows); ?></div><div class="label">Baris layak target M3 (visit/encounter)</div></div></div>
+  <div class="col-6 col-md-3"><div class="hms-stat p-2"><div class="value"><?php echo max(0,(int)($completedAudit['completed_status_count']??0)-(int)count($validRows)); ?></div><div class="label">Status selesai belum layak target</div></div></div>
+  <div class="col-6 col-md-3"><div class="hms-stat p-2"><div class="value">20</div><div class="label">Minimum observasi awal untuk training</div></div></div>
+ </div>
+ <div class="small mt-3"><strong>Audit timestamp pada tabel kunjungan:</strong> pasangan kosong <?php echo (int)($completedAudit['missing_pair']??0); ?>; pasangan tidak berurutan/≤0 <?php echo (int)($completedAudit['nonpositive_pair']??0); ?>; durasi &lt;60 detik <?php echo (int)($completedAudit['under_minimum']??0); ?>; durasi &gt;24 jam <?php echo (int)($completedAudit['over_limit']??0); ?>.</div>
+ <?php if(count($validRows)<20){ ?><div class="alert alert-warning mt-3 mb-0"><strong>Training belum dijalankan.</strong> Saat ini <?php echo (int)count($validRows); ?> baris valid. Ini bukan kesalahan filter status: status selesai yang timestamp-nya tidak memenuhi kriteria tidak boleh dimasukkan atau diberi durasi buatan. Kumpulkan kunjungan aktual baru dengan urutan Tiba → Panggil → Mulai → Selesai dan timestamp valid.</div><?php } ?>
 </div>
 
 <h2 class="h5 mb-3">M3.1 — Audit kualitas data aktual</h2>
+<div class="alert alert-secondary small">M3 memilih satu pasangan timestamp utuh per visit: prioritas timestamp Visit yang valid; bila tidak, Encounter SELESAI yang valid; bila kedua sumber tidak tersedia, pasangan event ANTRIAN DILAYANI → SELESAI dari hms_workflow_events dapat digunakan. Pasangan berasal dari satu sumber utuh, durasi 60 detik–24 jam. Tidak ada timestamp buatan.</div>
 <div class="row g-3 mb-3">
 <?php
 $cards = array(
  array('Total kunjungan', (int)($quality['total_visits']??0), 'bi-clipboard-data','primary'),
- array('Durasi valid ≤ 24 jam', (int)($quality['valid_duration']??0), 'bi-check-circle','success'),
+ array('Dataset M3 valid (sumber dipilih)', (int)count($validRows), 'bi-check-circle','success'),
+ array('Visit timestamp valid', (int)($quality['valid_duration']??0), 'bi-clock-history','success'),
+ array('Encounter valid terhubung', (int)($encounterQuality['valid_encounter_visits']??0), 'bi-link-45deg','info'),
  array('Waktu mulai kosong', (int)($quality['missing_start']??0), 'bi-hourglass','warning'),
  array('Waktu selesai kosong', (int)($quality['missing_end']??0), 'bi-clock','warning'),
  array('Selesai tanpa mulai', (int)($quality['end_without_start']??0), 'bi-exclamation-circle','danger'),
@@ -228,22 +395,17 @@ foreach($profileCards as $c){ ?>
  <h2 class="h5">Dataset aktual</h2>
  <p class="small text-muted">Menampilkan 100 baris pertama dari data valid. Data lebih dari 24 jam tetap ada di database sumber, tetapi tidak masuk dataset analitik awal sampai ditinjau.</p>
  <div class="table-responsive"><table class="table table-sm table-hover">
- <thead><tr><th>ID</th><th>Tanggal</th><th>Poli</th><th>Dokter</th><th>Sumber</th><th>Antrean</th><th>Mulai</th><th>Selesai</th><th>Durasi menit</th></tr></thead><tbody>
+ <thead><tr><th>ID</th><th>Tanggal</th><th>Poli</th><th>Dokter</th><th>Sumber</th><th>Antrean</th><th>Mulai</th><th>Selesai</th><th>Durasi menit</th><th>Sumber timestamp</th></tr></thead><tbody>
  <?php if(!$validRows){ ?><tr><td colspan="9" class="text-center text-muted">Belum ada durasi pelayanan valid pada rentang tanggal ini. Lengkapi alur pencatatan pelayanan aktual terlebih dahulu.</td></tr><?php } ?>
- <?php foreach(array_slice($validRows,0,100) as $r){ ?><tr><td><?php echo (int)$r['visit_id']; ?></td><td><?php echo m3_e($r['visit_date']); ?></td><td><?php echo m3_e($r['poli']); ?></td><td><?php echo m3_e($r['doctor_id']); ?></td><td><?php echo m3_e($r['source']); ?></td><td><?php echo m3_e($r['queue_no']); ?></td><td><?php echo m3_e($r['served_at']); ?></td><td><?php echo m3_e($r['completed_at']); ?></td><td><?php echo number_format((float)$r['service_duration_minutes'],2,',','.'); ?></td></tr><?php } ?>
+ <?php foreach(array_slice($validRows,0,100) as $r){ ?><tr><td><?php echo (int)$r['visit_id']; ?></td><td><?php echo m3_e($r['visit_date']); ?></td><td><?php echo m3_e($r['poli']); ?></td><td><?php echo m3_e($r['doctor_id']); ?></td><td><?php echo m3_e($r['source']); ?></td><td><?php echo m3_e($r['queue_no']); ?></td><td><?php echo m3_e($r['served_at']); ?></td><td><?php echo m3_e($r['completed_at']); ?></td><td><?php echo number_format((float)$r['service_duration_minutes'],2,',','.'); ?></td><td><?php echo m3_e($r['timestamp_source']??''); ?></td></tr><?php } ?>
  </tbody></table></div>
 </div>
 
 <h2 class="h5 mb-3">M3.4–M3.6 — Preprocessing, training, benchmark, dan evaluasi</h2>
 <div class="hms-card p-3 mb-3">
  <p><strong>Alur eksperimen:</strong> dataset aktual → pembersihan target dan fitur → imputasi numerik median → imputasi kategorikal dan One-Hot Encoding → chronological train/test split 80:20 → benchmark tiga model → TimeSeriesSplit.</p>
- <ol>
-  <li>Unduh dataset aktual melalui tombol <strong>Unduh dataset aktual</strong> di bagian atas.</li>
-  <li>Simpan CSV sebagai <code>tools/ml/data/m3_service_duration_dataset.csv</code> di root aplikasi.</li>
-  <li>Jalankan <code>python -m pip install -r tools/ml/requirements.txt</code>.</li>
-  <li>Jalankan <code>python tools/ml/train_m3_adaboost.py</code> dari root aplikasi.</li>
-  <li>Refresh halaman ini untuk melihat hasil benchmark dan grafik.</li>
- </ol>
+ <p>Gunakan tombol <strong>Jalankan M3</strong> di atas: halaman mengekstrak data aktual dari database, menulis CSV lokal, lalu memanggil Python secara langsung melalui proses PHP. Setup dependensi Python dilakukan satu kali melalui file setup yang disediakan.</p>
+
  <p class="small text-muted">Script menetapkan minimum 20 observasi valid untuk eksperimen awal. Jika data belum cukup, hanya profiling yang dilaporkan dan model tidak dilatih. Ini mencegah metrik yang tidak dapat dipertanggungjawabkan.</p>
  <?php if(is_array($metrics) && !empty($metrics['status']) && $metrics['status']==='trained'){ ?>
  <div class="alert alert-success">Eksperimen berhasil dijalankan. Data latih: <?php echo (int)($metrics['train_samples']??0); ?>; data uji: <?php echo (int)($metrics['test_samples']??0); ?>. Pembagian: chronological 80:20.</div>

@@ -339,7 +339,12 @@ if (!function_exists('hms_module_bootstrap')) {
         if (!mysqli_stmt_execute($st)) { mysqli_stmt_close($st); throw new RuntimeException('Gagal membuat nomor antrean.'); }
         $n = mysqli_insert_id($con); mysqli_stmt_close($st);
         if ($n < 1) $n = (int)hms_scalar($con, 'SELECT next_value FROM hms_module_sequences WHERE code_key=?', 's', array($key));
-        $prefix = $poli !== '' ? strtoupper(substr(preg_replace('/[^A-Za-z0-9]/','',$poli),0,1)) : 'A';
+        $prefixText = strtoupper(trim(preg_replace('/^POLI\s+/i','',preg_replace('/\([^)]*\)/','',(string)$poli))));
+        $words = preg_split('/\s+/',preg_replace('/[^A-Za-z0-9\s]/','',$prefixText));
+        $prefix = '';
+        foreach ($words as $word) { if ($word !== '') $prefix .= substr($word,0,1); }
+        $prefix = substr($prefix,0,2);
+        if ($prefix === '') $prefix = 'A';
         if ($prefix === '') $prefix = 'A';
         return $prefix . str_pad((string)$n, 3, '0', STR_PAD_LEFT);
     }

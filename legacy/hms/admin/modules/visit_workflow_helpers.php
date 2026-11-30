@@ -80,3 +80,29 @@ if (!function_exists('hms_workflow_has_soap')) {
         ) > 0;
     }
 }
+
+if (!function_exists('hms_workflow_complete_visit')) {
+    /** Complete visit and encounter using the actual completion action timestamp.
+     * Existing non-null timestamps are preserved; this routine never fabricates historical time.
+     */
+    function hms_workflow_complete_visit($con, $visitId, $encounterId)
+    {
+        $visitId=(int)$visitId; $encounterId=(int)$encounterId;
+        // A previously stored completion timestamp is retained only if it is chronologically
+        // after service start. Legacy zero/reversed values are replaced at this genuine
+        // completion action; historical rows are not bulk-rewritten.
+        hms_execute($con, "UPDATE hms_patient_visits
+                           SET status='SELESAI',
+                               completed_at=CASE
+                                   WHEN completed_at IS NULL OR completed_at<=served_at THEN NOW()
+                                   ELSE completed_at
+                               END,
+                               updated_at=NOW()
+                           WHERE id=? AND status='DILAYANI' AND served_at IS NOT NULL", 'i', array($visitId));
+        $v=hms_fetch_one($con, 'SELECT status,served_at,completed_at FROM hms_patient_visits WHERE id=? LIMIT 1', 'i', array($visitId));
+        if(!$v || $v['status']!=='SELESAI' || empty($v['served_at']) || empty($v['completed_at'])) throw new RuntimeException('Timestamp penyelesaian kunjungan gagal dicatat.');
+        if (strtotime($v['completed_at']) < strtotime($v['served_at'])) throw new RuntimeException('Waktu selesai lebih awal daripada waktu mulai.');
+        hms_execute($con, "UPDATE hms_outpatient_encounters SET status='SELESAI',completed_at=?,updated_at=NOW() WHERE id=?", 'si', array($v['completed_at'],$encounterId));
+        return $v['completed_at'];
+    }
+}

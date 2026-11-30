@@ -249,7 +249,7 @@ hms_layout_header('Pengujian Fuzzy Mamdani','admin','operations');
  <tr><td>Estimated delay</td><td><?php echo number_format($estimatedDelay,2,',','.'); ?> menit</td><td>Antrean aktif × durasi pelayanan prediksi / jumlah dokter dengan jadwal aktif (minimum pembagi 1).</td></tr>
  </tbody></table></div>
  <div class="small text-muted">Tanggal <?php echo hms_fuzzy_e($selectedDate); ?> · <?php echo count($schedules); ?> rentang jadwal unik · kuota <?php echo (int)$totalQuota; ?> · <?php echo (int)$bookedCount; ?> kunjungan non-BATAL · <?php echo (int)$historyCount; ?> sampel durasi historis yang lolos filter kualitas.</div>
- <?php if($totalQuota===0){ ?><div class="alert alert-warning mt-3 mb-0">Tidak ditemukan jadwal aktif pada tanggal/filter ini. Availability bernilai 0% dan utilisasi 0%; hasil Fuzzy perlu ditafsirkan dengan memperhatikan ketiadaan jadwal.</div><?php } ?>
+ <!--<?php if($totalQuota===0){ ?><div class="alert alert-warning mt-3 mb-0">Tidak ditemukan jadwal aktif pada tanggal/filter ini. Availability bernilai 0% dan utilisasi 0%; hasil Fuzzy perlu ditafsirkan dengan memperhatikan ketiadaan jadwal.</div><?php } ?>-->
 </div>
 <div class="hms-card p-3"><h2 class="h5">Parameter fungsi keanggotaan dan metode</h2>
  <div class="table-responsive"><table class="table table-sm table-bordered mb-2"><thead><tr><th>Variabel</th><th>Rendah</th><th>Sedang</th><th>Tinggi</th><th>Domain</th></tr></thead><tbody>
