@@ -1,0 +1,161 @@
+﻿row_no,visit_date,poli,doctor_schedule_code,booking_channel,registration_hour,weekday,month,queue_position,wait_minutes
+13,2026-11-02,"Dokter Spesialis Saraf",JDW-064,"WhatsApp Reservasi",11,1,11,5,51.00
+185,2026-11-02,"Uji Kesehatan PNS (Paket)",JDW-113,"Website RS",10,1,11,26,55.00
+234,2026-11-02,"Dokter Spesialis Bedah (Eksekutif)",JDW-040,"Loket Pendaftaran",9,1,11,14,22.00
+312,2026-11-02,"Dokter Spesialis Urologi",JDW-036,"Mobile JKN",11,1,11,36,28.00
+223,2026-11-03,"Dokter Spesialis Umum",JDW-124,"Mobile JKN",12,2,11,20,28.00
+254,2026-11-03,"GCU : Surat Sehat Jasmani + Rohani",JDW-110,"Loket Pendaftaran",8,2,11,7,22.00
+348,2026-11-03,"P. VK (Rajal)",JDW-069,"WhatsApp Reservasi",11,2,11,3,53.00
+26,2026-11-04,"GCU : Surat Sehat Jasmani + Rohani",JDW-048,"Loket Pendaftaran",10,3,11,4,44.00
+46,2026-11-04,"Dokter Spesialis THT",JDW-041,"Aplikasi RS",13,3,11,15,36.00
+74,2026-11-04,"Dokter Spesialis Anak Sub. Kardiologi",JDW-013,"Mobile JKN",9,3,11,18,19.00
+213,2026-11-04,"Dokter Spesialis Rehabilitasi Medik",JDW-023,"Mobile JKN",11,3,11,14,26.00
+215,2026-11-04,"Dokter Spesialis Penyakit Dalam (Sore)",JDW-063,"Website RS",18,3,11,11,44.00
+221,2026-11-04,"Dokter Spesialis Penyakit Dalam (Sore)",JDW-091,"Website RS",18,3,11,3,19.00
+232,2026-11-04,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-046,"WhatsApp Reservasi",9,3,11,8,15.00
+238,2026-11-04,"Tes Dewan",JDW-085,"Website RS",8,3,11,27,18.00
+286,2026-11-04,"P. VK (Rajal)",JDW-021,"WhatsApp Reservasi",11,3,11,19,20.00
+34,2026-11-05,"Dokter Spesialis Anak",JDW-043,"Website RS",10,4,11,12,10.00
+39,2026-11-05,"Dokter Spesialis Anak",JDW-003,"Aplikasi RS",13,4,11,7,23.00
+91,2026-11-05,"LABORATORIUM PATOLOGI KLINIK (SENTRAL)",JDW-141,"Loket Pendaftaran",18,4,11,3,55.00
+157,2026-11-05,"Dokter Spesialis Jantung",JDW-117,"Loket Pendaftaran",10,4,11,10,22.00
+174,2026-11-05,"Dokter Spesialis Paru",JDW-005,"WhatsApp Reservasi",12,4,11,12,44.00
+188,2026-11-05,"Dokter Spesialis Anak",JDW-003,"Website RS",9,4,11,6,21.00
+294,2026-11-05,"Dokter Spesialis Dalam Sub. Gastroenterohepatologi",JDW-042,"Mobile JKN",12,4,11,10,54.00
+333,2026-11-05,"Dokter Spesialis Gigi & Mulut",JDW-132,"Website RS",8,4,11,13,21.00
+41,2026-11-06,"Dokter Spesialis THT",JDW-128,"Website RS",10,5,11,36,18.00
+70,2026-11-06,"P. VK (Rajal)",JDW-131,"Website RS",9,5,11,36,33.00
+139,2026-11-06,"Uji Kesehatan PNS (Paket)",JDW-082,"Website RS",9,5,11,13,12.00
+209,2026-11-06,"Dokter Spesialis Umum Tes Kesehatan P3K",JDW-121,"Loket Pendaftaran",8,5,11,12,34.00
+227,2026-11-06,"Dokter Spesialis Umum",JDW-014,"Loket Pendaftaran",9,5,11,34,24.00
+56,2026-11-07,"Dokter Spesialis Bedah",JDW-107,"Website RS",13,6,11,32,50.00
+66,2026-11-07,"Dokter Spesialis Kandungan (Eksekutif)",JDW-119,"Loket Pendaftaran",9,6,11,25,42.00
+96,2026-11-07,"P. VK (Rajal)",JDW-021,"Website RS",10,6,11,8,30.00
+97,2026-11-07,"Dokter Spesialis Anak (Sore)",JDW-020,"Website RS",18,6,11,3,44.00
+167,2026-11-07,"Dokter Spesialis Paru",JDW-005,"Mobile JKN",8,6,11,36,38.00
+338,2026-11-07,"Dokter Spesialis Penyakit Dalam",JDW-004,"Website RS",8,6,11,20,46.00
+17,2026-11-09,"Dokter Spesialis Periodonti",JDW-083,"WhatsApp Reservasi",9,1,11,40,34.00
+89,2026-11-09,"TUMBUH KEMBANG ANAK",JDW-054,"Website RS",8,1,11,17,41.00
+137,2026-11-09,"Dokter Spesialis Penyakit Mulut",JDW-127,"Website RS",13,1,11,18,21.00
+161,2026-11-09,"Dokter Spesialis Anak",JDW-028,"Mobile JKN",10,1,11,5,47.00
+196,2026-11-09,"Dokter Spesialis Penyakit Dalam (Sore)",JDW-091,"Website RS",18,1,11,13,23.00
+205,2026-11-09,"Dokter Spesialis Anak",JDW-028,"Mobile JKN",12,1,11,8,47.00
+218,2026-11-09,"Dokter Spesialis Umum Tes Kesehatan P3K",JDW-008,"Loket Pendaftaran",11,1,11,25,17.00
+237,2026-11-09,"Dokter Spesialis Orthopaedi & Traumatologi",JDW-102,"Loket Pendaftaran",9,1,11,2,19.00
+242,2026-11-09,"Dokter Spesialis Anak",JDW-028,"Website RS",13,1,11,1,47.00
+269,2026-11-09,"Dokter Spesialis Paru (Eksekutif)",JDW-016,"Mobile JKN",9,1,11,17,41.00
+282,2026-11-09,"Dokter Spesialis Bedah (Eksekutif)",JDW-040,"Loket Pendaftaran",10,1,11,13,36.00
+328,2026-11-09,"Dokter Spesialis VCT",JDW-130,"Website RS",10,1,11,7,28.00
+345,2026-11-09,"Dokter Spesialis Penyakit Dalam",JDW-072,"Mobile JKN",8,1,11,7,44.00
+105,2026-11-10,"Dokter Spesialis Penyakit Dalam",JDW-009,"Website RS",10,2,11,10,13.00
+148,2026-11-10,"Dokter Spesialis Paru",JDW-081,"WhatsApp Reservasi",11,2,11,12,25.00
+195,2026-11-10,"Dokter Spesialis Periodonti",JDW-067,"Website RS",8,2,11,8,17.00
+240,2026-11-10,"Dokter Spesialis Jantung",JDW-093,"Website RS",8,2,11,17,40.00
+249,2026-11-10,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-022,"Loket Pendaftaran",10,2,11,29,50.00
+267,2026-11-10,"Dokter Spesialis Saraf",JDW-026,"Loket Pendaftaran",12,2,11,14,31.00
+341,2026-11-10,"Dokter Spesialis Penyakit Dalam",JDW-004,"Aplikasi RS",7,2,11,11,41.00
+90,2026-11-11,"Dokter Spesialis Gigi & Mulut",JDW-065,"Mobile JKN",12,3,11,2,22.00
+136,2026-11-11,"Dokter Spesialis Anak",JDW-116,"WhatsApp Reservasi",10,3,11,14,51.00
+204,2026-11-11,"Dokter Spesialis Kandungan (Eksekutif)",JDW-098,"Aplikasi RS",10,3,11,7,13.00
+344,2026-11-11,"Dokter Spesialis Jantung (Eksekutif)",JDW-056,"Loket Pendaftaran",10,3,11,8,40.00
+78,2026-11-12,"Dokter Spesialis Kulit & Kelamin",JDW-053,"Website RS",9,4,11,4,32.00
+100,2026-11-12,"Dokter Spesialis Saraf",JDW-006,"WhatsApp Reservasi",10,4,11,29,20.00
+117,2026-11-12,"Dokter Spesialis Paru",JDW-074,"Loket Pendaftaran",8,4,11,4,55.00
+311,2026-11-12,"Dokter Spesialis Anak",JDW-043,"Loket Pendaftaran",9,4,11,11,39.00
+325,2026-11-12,"Uji Kesehatan PNS (Paket)",JDW-105,"Mobile JKN",12,4,11,38,20.00
+336,2026-11-12,"Dokter Spesialis Penyakit Dalam",JDW-009,"WhatsApp Reservasi",11,4,11,10,15.00
+16,2026-11-13,"Uji Kesehatan PNS (Paket)",JDW-051,"Aplikasi RS",9,5,11,14,33.00
+58,2026-11-13,"Dokter Spesialis Anak Sub. Kardiologi",JDW-019,"Mobile JKN",10,5,11,15,39.00
+197,2026-11-13,"GCU : Surat Sehat Jasmani + Rohani",JDW-055,"Aplikasi RS",13,5,11,9,46.00
+224,2026-11-13,"GCU : Surat Sehat Jasmani + Rohani",JDW-055,"Website RS",12,5,11,15,25.00
+263,2026-11-13,"Dokter Spesialis Orthopaedi & Traumatologi",JDW-102,"Loket Pendaftaran",8,5,11,13,45.00
+301,2026-11-13,"Dokter Spesialis Penyakit Dalam",JDW-089,"WhatsApp Reservasi",12,5,11,7,17.00
+109,2026-11-14,"Dokter Spesialis Umum",JDW-123,"Website RS",11,6,11,33,48.00
+173,2026-11-14,"Dokter Spesialis Paru (Eksekutif)",JDW-024,"Loket Pendaftaran",10,6,11,19,41.00
+182,2026-11-14,"Dokter Spesialis Orthopaedi & Traumatologi (Eksekutif)",JDW-059,"Loket Pendaftaran",10,6,11,4,55.00
+189,2026-11-14,"P. VK (Rajal)",JDW-069,"Website RS",10,6,11,9,50.00
+320,2026-11-14,"Tes Dewan",JDW-085,"Loket Pendaftaran",8,6,11,18,22.00
+29,2026-11-16,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-139,"WhatsApp Reservasi",13,1,11,19,36.00
+40,2026-11-16,"Uji Kesehatan PNS (Paket)",JDW-035,"Loket Pendaftaran",9,1,11,22,30.00
+112,2026-11-16,"Dokter Spesialis Penyakit Dalam",JDW-044,"Loket Pendaftaran",12,1,11,20,11.00
+146,2026-11-16,"Dokter Spesialis Jantung (Eksekutif)",JDW-007,"WhatsApp Reservasi",13,1,11,1,22.00
+181,2026-11-16,"Dokter Spesialis Bedah (Eksekutif)",JDW-129,"Loket Pendaftaran",9,1,11,34,23.00
+186,2026-11-16,"Tes P3K Tanpa Surat Sehat",JDW-049,"Website RS",8,1,11,21,43.00
+220,2026-11-16,"Tes Dewan",JDW-068,"Website RS",9,1,11,4,46.00
+222,2026-11-16,RADIOLOGI,JDW-120,"Mobile JKN",19,1,11,19,14.00
+258,2026-11-16,"Uji Kesehatan PNS (Paket)",JDW-062,"Aplikasi RS",10,1,11,10,27.00
+265,2026-11-16,"Tes P3K Tanpa Surat Sehat",JDW-049,"Mobile JKN",11,1,11,32,51.00
+37,2026-11-17,"Dokter Spesialis Bedah",JDW-107,"Mobile JKN",13,2,11,29,55.00
+68,2026-11-17,"Dokter Spesialis Anak (Eksekutif)",JDW-094,"Loket Pendaftaran",15,2,11,18,24.00
+203,2026-11-17,"Dokter Spesialis Anak (Sore)",JDW-087,"Loket Pendaftaran",17,2,11,23,22.00
+257,2026-11-17,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-022,"WhatsApp Reservasi",10,2,11,6,34.00
+299,2026-11-17,"Dokter Spesialis Jantung",JDW-086,"Loket Pendaftaran",8,2,11,10,12.00
+304,2026-11-17,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-012,"Loket Pendaftaran",14,2,11,1,38.00
+9,2026-11-18,"Dokter Spesialis Orthopaedi & Traumatologi (Eksekutif)",JDW-059,"Mobile JKN",11,3,11,11,36.00
+55,2026-11-18,"Dokter Spesialis Bedah",JDW-144,"Mobile JKN",12,3,11,10,32.00
+65,2026-11-18,"Dokter Spesialis Kandungan (Eksekutif)",JDW-073,"Loket Pendaftaran",10,3,11,6,29.00
+72,2026-11-18,"Dokter Spesialis Kandungan (Eksekutif)",JDW-098,"Mobile JKN",13,3,11,6,15.00
+84,2026-11-18,"Dokter Spesialis Umum",JDW-123,"Mobile JKN",11,3,11,21,28.00
+122,2026-11-18,"Dokter Spesialis THT",JDW-097,"Website RS",10,3,11,2,28.00
+155,2026-11-18,"Dokter Spesialis THT",JDW-047,"WhatsApp Reservasi",9,3,11,22,50.00
+158,2026-11-18,"Dokter Spesialis Anak",JDW-052,"Mobile JKN",10,3,11,22,29.00
+256,2026-11-18,"Tes Dewan",JDW-034,"Mobile JKN",8,3,11,6,23.00
+276,2026-11-18,"Dokter Spesialis Anak (Sore)",JDW-112,"Loket Pendaftaran",17,3,11,4,26.00
+331,2026-11-18,"Dokter Spesialis Penyakit Jiwa",JDW-111,"Mobile JKN",8,3,11,17,30.00
+51,2026-11-19,"Dokter Spesialis Penyakit Dalam (Sore)",JDW-030,"WhatsApp Reservasi",19,4,11,12,45.00
+141,2026-11-19,"Dokter Spesialis Kandungan (Eksekutif)",JDW-073,"Website RS",9,4,11,10,42.00
+154,2026-11-19,"Dokter Spesialis Saraf (Eksekutif)",JDW-135,"Aplikasi RS",10,4,11,14,10.00
+163,2026-11-19,"Dokter Spesialis Jantung",JDW-136,"Mobile JKN",11,4,11,14,16.00
+202,2026-11-19,"Dokter Spesialis Umum Tes Kesehatan P3K",JDW-008,"Mobile JKN",12,4,11,11,41.00
+243,2026-11-19,"Dokter Spesialis Mata",JDW-126,"Aplikasi RS",10,4,11,2,12.00
+264,2026-11-19,"Dokter Spesialis Urologi",JDW-060,"Mobile JKN",11,4,11,10,19.00
+275,2026-11-19,"Dokter Spesialis Kandungan",JDW-010,"Aplikasi RS",11,4,11,13,48.00
+297,2026-11-19,"Dokter Spesialis Fisioterapi",JDW-143,"Mobile JKN",13,4,11,4,31.00
+323,2026-11-19,"Uji Kesehatan PNS (Paket)",JDW-092,"Aplikasi RS",8,4,11,20,22.00
+33,2026-11-20,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-012,"Loket Pendaftaran",11,5,11,13,19.00
+43,2026-11-20,"Dokter Spesialis Saraf (Eksekutif)",JDW-101,"Loket Pendaftaran",11,5,11,28,24.00
+60,2026-11-20,"Dokter Spesialis THT",JDW-128,"Website RS",9,5,11,22,16.00
+143,2026-11-20,"Dokter Spesialis Penyakit Dalam (Eksekutif)",JDW-046,"WhatsApp Reservasi",11,5,11,13,51.00
+327,2026-11-20,"Dokter Spesialis Umum",JDW-140,"WhatsApp Reservasi",10,5,11,17,14.00
+192,2026-11-21,"Dokter Spesialis Penyakit Jiwa",JDW-111,"Website RS",8,6,11,9,12.00
+343,2026-11-21,"Dokter Spesialis Urologi",JDW-060,"Loket Pendaftaran",12,6,11,11,37.00
+12,2026-11-23,RADIOLOGI,JDW-120,"Mobile JKN",18,1,11,5,12.00
+14,2026-11-23,"Dokter Spesialis THT",JDW-041,"Website RS",9,1,11,11,34.00
+28,2026-11-23,"Dokter Spesialis Anak",JDW-116,"WhatsApp Reservasi",10,1,11,2,12.00
+47,2026-11-23,"TUMBUH KEMBANG ANAK",JDW-054,"Mobile JKN",8,1,11,25,20.00
+126,2026-11-23,"Dokter Spesialis Umum Tes Kesehatan P3K",JDW-121,"Website RS",11,1,11,13,49.00
+142,2026-11-23,"Dokter Spesialis Saraf (Eksekutif)",JDW-135,"Website RS",14,1,11,9,29.00
+169,2026-11-23,"Dokter Spesialis Kandungan (Eksekutif)",JDW-066,"Loket Pendaftaran",10,1,11,5,20.00
+171,2026-11-23,"Dokter Spesialis Penyakit Dalam",JDW-057,"Mobile JKN",10,1,11,3,16.00
+211,2026-11-23,"Dokter Spesialis Anak",JDW-116,"WhatsApp Reservasi",8,1,11,4,34.00
+298,2026-11-23,"Dokter Spesialis Orthopaedi & Traumatologi",JDW-075,"Loket Pendaftaran",11,1,11,3,42.00
+332,2026-11-23,"Dokter Spesialis Jantung",JDW-136,"Mobile JKN",10,1,11,7,16.00
+10,2026-11-24,"Dokter Spesialis Jantung",JDW-078,"Loket Pendaftaran",10,2,11,31,44.00
+45,2026-11-24,"Tes Dewan",JDW-038,"Website RS",10,2,11,6,10.00
+85,2026-11-24,"Dokter Spesialis Kulit & Kelamin (Eksekutif)",JDW-029,"Loket Pendaftaran",14,2,11,15,32.00
+87,2026-11-24,"Dokter Spesialis Penyakit Jiwa",JDW-077,"Loket Pendaftaran",10,2,11,8,14.00
+119,2026-11-24,"P. VK (Rajal)",JDW-069,"Aplikasi RS",8,2,11,5,51.00
+168,2026-11-24,"Dokter Spesialis Kulit & Kelamin",JDW-137,"WhatsApp Reservasi",13,2,11,10,10.00
+250,2026-11-24,"Dokter Spesialis Dalam Sub. Gastroenterohepatologi",JDW-042,"WhatsApp Reservasi",8,2,11,1,16.00
+272,2026-11-24,"Dokter Spesialis Jantung",JDW-086,"Aplikasi RS",8,2,11,20,41.00
+302,2026-11-24,"Dokter Spesialis VCT",JDW-109,"Aplikasi RS",9,2,11,12,54.00
+347,2026-11-24,"Dokter Spesialis Jantung",JDW-032,"Aplikasi RS",12,2,11,8,35.00
+166,2026-11-25,"PCR (LAB)",JDW-108,"Loket Pendaftaran",13,3,11,3,16.00
+216,2026-11-25,"Dokter Spesialis Periodonti",JDW-083,"WhatsApp Reservasi",10,3,11,28,15.00
+349,2026-11-25,"Dokter Spesialis Umum",JDW-095,"Mobile JKN",12,3,11,32,24.00
+50,2026-11-26,"Dokter Spesialis Penyakit Dalam (Sore)",JDW-030,"WhatsApp Reservasi",16,4,11,4,30.00
+180,2026-11-26,"Dokter Spesialis Bedah (Eksekutif)",JDW-040,"Loket Pendaftaran",11,4,11,8,11.00
+230,2026-11-26,"Dokter Spesialis Urologi",JDW-036,"Loket Pendaftaran",9,4,11,29,20.00
+314,2026-11-26,"Dokter Spesialis Penyakit Dalam",JDW-072,"WhatsApp Reservasi",11,4,11,19,53.00
+24,2026-11-27,"Dokter Spesialis Kandungan (Eksekutif)",JDW-073,"Aplikasi RS",11,5,11,30,42.00
+73,2026-11-27,"Dokter Spesialis Rehabilitasi Medik",JDW-118,"Aplikasi RS",9,5,11,30,28.00
+150,2026-11-27,"Dokter Spesialis Paru",JDW-081,"Website RS",9,5,11,7,30.00
+176,2026-11-27,"Dokter Spesialis Penyakit Dalam (Sore)",JDW-091,"Website RS",17,5,11,8,48.00
+252,2026-11-27,"Dokter Spesialis Umum",JDW-095,"Mobile JKN",8,5,11,17,30.00
+262,2026-11-27,"Dokter Spesialis Bedah",JDW-039,"Aplikasi RS",9,5,11,3,37.00
+291,2026-11-27,"Dokter Spesialis Gigi & Mulut",JDW-133,"Aplikasi RS",11,5,11,12,24.00
+309,2026-11-27,"Uji Kesehatan PNS (Paket)",JDW-070,"WhatsApp Reservasi",12,5,11,6,38.00
+324,2026-11-27,"Dokter Spesialis Anak (Eksekutif)",JDW-015,"Aplikasi RS",11,5,11,3,21.00
+5,2026-11-28,"Dokter Spesialis Penyakit Jiwa",JDW-111,"WhatsApp Reservasi",8,6,11,5,45.00
+123,2026-11-28,"Dokter Spesialis Penyakit Jiwa",JDW-077,"Mobile JKN",9,6,11,6,41.00
+172,2026-11-28,Matahari,JDW-076,"Loket Pendaftaran",12,6,11,28,31.00

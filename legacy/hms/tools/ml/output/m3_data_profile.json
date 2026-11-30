@@ -1,0 +1,36 @@
+{
+  "rows_before_cleaning": 3,
+  "rows_after_cleaning": 3,
+  "rows_removed": 0,
+  "target": "service_duration_minutes",
+  "target_unit": "minutes",
+  "target_summary": {
+    "mean": 3.5778,
+    "median": 3.5833,
+    "std": 0.625,
+    "min": 2.95,
+    "max": 4.2
+  },
+  "missing_predictor_values": {
+    "registration_hour": 0,
+    "weekday": 0,
+    "month": 0,
+    "queue_ahead_count": 0,
+    "slot_duration_minutes": 2,
+    "poli": 0,
+    "doctor_id": 0,
+    "source": 0
+  },
+  "generated_at": "2026-11-28T08:42:31+00:00",
+  "status": "profiled",
+  "predictors": [
+    "poli",
+    "doctor_id",
+    "source",
+    "registration_hour",
+    "weekday",
+    "month",
+    "queue_ahead_count",
+    "slot_duration_minutes"
+  ]
+}

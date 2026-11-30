@@ -1,0 +1,9 @@
+{
+  "status": "insufficient_data",
+  "message": "Training belum dijalankan: hanya 3 baris valid; diperlukan minimal 20 baris untuk uji awal chronological holdout dan TimeSeriesSplit. Tambahkan data pelayanan selesai yang valid.",
+  "sample_count": 3,
+  "minimum_rows": 20,
+  "models": {},
+  "cross_validation": {},
+  "generated_at": "2026-11-28T08:42:31+00:00"
+}

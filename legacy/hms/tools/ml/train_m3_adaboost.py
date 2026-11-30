@@ -55,7 +55,7 @@ def clean_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     # Remove invalid target rows; retain only plausible positive duration <= 24 hours.
     df = df.replace([np.inf, -np.inf], np.nan)
     df = df.dropna(subset=["service_duration_minutes"])
-    df = df[(df["service_duration_minutes"] > 0) & (df["service_duration_minutes"] <= 1440)].copy()
+    df = df[(df["service_duration_minutes"] >= 1) & (df["service_duration_minutes"] <= 1440)].copy()
 
     # Preserve temporal order for a realistic future-period test.
     sort_cols = [c for c in ["visit_date", "served_at", "visit_id"] if c in df.columns]
@@ -144,7 +144,13 @@ def main():
             "minimum_rows": minimum_rows, "models": {}, "cross_validation": {},
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         })
-        for stale in (OUT / "m3_adaboost_model.joblib", OUT / "m3_model_artifact.json"):
+        # Remove every model/result artifact so M5/M6/M7 cannot consume a stale model.
+        stale_artifacts = [
+            OUT / "m3_adaboost_model.joblib", OUT / "m3_model_artifact.json",
+            OUT / "m3_model_comparison.png", OUT / "m3_actual_vs_predicted.png",
+            OUT / "m3_predictions.csv", OUT / "m3_cross_validation.png",
+        ]
+        for stale in stale_artifacts:
             if stale.exists(): stale.unlink()
         print(msg)
         return 0
